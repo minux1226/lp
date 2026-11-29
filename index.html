@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>내 LP 서랍</title>
+<title>LP LIST</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#e8ecef;--panel:#f6f8f9;--ink:#171b24;--mute:#5d6676;--line:#cfd6dc;--accent:#14707a;--accent-ink:#fff;--danger:#b3261e;
@@ -51,13 +51,26 @@ label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
 .actions .grow{margin-left:auto}
 textarea{min-height:110px;font-size:13px}
 .hint{color:var(--mute);font-size:13px;margin:8px 0}
+.dcover{width:100%;max-width:240px;aspect-ratio:1;border-radius:4px;margin:0 auto 16px;display:flex;align-items:flex-end;padding:14px;color:#fff;overflow:hidden;position:relative;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.dcover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dcover span{font-size:72px;font-weight:700;line-height:1}
+.dh{text-align:center}.dh h2{margin:0 0 2px;overflow-wrap:anywhere}.dh p{margin:0;color:var(--mute)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.tags i{font-style:normal;font-size:13px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.dsec{margin-top:18px;overflow-wrap:anywhere}.dsec h3{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+.tl{margin:0;padding:0;list-style:none;counter-reset:t}
+.tl li{counter-increment:t;display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.tl li::before{content:counter(t);color:var(--mute);min-width:1.6em;text-align:right;flex:none}
+.side{min-height:90px}
+.side-h{margin:14px 0 2px;font-weight:600;color:var(--accent)}
+.hl{background:color-mix(in srgb,var(--accent) 30%,transparent);border-radius:2px}
 @media (min-width:700px){.sheet{align-items:center}.panel{border-radius:16px}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>내 LP 서랍</h1>
+    <h1>LP LIST</h1>
     <span class="count" id="count"></span>
   </header>
   <div class="bar">
@@ -99,12 +112,27 @@ textarea{min-height:110px;font-size:13px}
       <input id="f-genre" placeholder="재즈, 록 …">
       <label for="f-memo">메모</label>
       <input id="f-memo" placeholder="프레싱 정보, 구매처, 상태 등">
+      <label for="f-sa">플레이리스트 · A면 (한 줄에 한 곡)</label>
+      <textarea id="f-sa" class="side" rows="4" placeholder="첫 곡&#10;두 번째 곡"></textarea>
+      <label for="f-sb">B면</label>
+      <textarea id="f-sb" class="side" rows="4"></textarea>
+      <label for="f-sc">C면 (2LP일 때)</label>
+      <textarea id="f-sc" class="side" rows="4"></textarea>
+      <label for="f-sd">D면</label>
+      <textarea id="f-sd" class="side" rows="4"></textarea>
       <div class="actions">
         <button type="submit" class="primary">저장</button>
         <button type="button" id="cancel">닫기</button>
         <button type="button" class="danger grow" id="del" hidden>삭제</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div class="sheet" id="dsheet" role="dialog" aria-modal="true">
+  <div class="panel">
+    <div id="dbody"></div>
+    <div class="actions"><button class="primary" id="dedit">수정</button><button id="dclose" class="grow">닫기</button></div>
   </div>
 </div>
 
@@ -198,7 +226,7 @@ textarea{min-height:110px;font-size:13px}
     var q=$("q").value.trim().toLowerCase(), s=$("sort").value, fg=$("fgenre").value, fc=$("fcountry").value;
     var list=items.filter(function(x){
       if(fg&&x.genre!==fg)return false;if(fc&&x.country!==fc)return false;
-      return !q||(x.title+" "+x.artist+" "+(x.year||"")+" "+(x.country||"")+" "+(x.genre||"")+" "+(x.memo||"")).toLowerCase().indexOf(q)>-1});
+      return !q||(x.title+" "+x.artist+" "+(x.year||"")+" "+(x.country||"")+" "+(x.genre||"")+" "+(x.memo||"")+" "+tl(x).join(" ")).toLowerCase().indexOf(q)>-1});
     var yr=function(x){return parseInt(x.year)||0};
     list.sort(function(a,b){
       if(s==="artist")return a.artist.localeCompare(b.artist,"ko")||a.title.localeCompare(b.title,"ko");
@@ -219,8 +247,31 @@ textarea{min-height:110px;font-size:13px}
       var sub=[x.artist,x.year].filter(Boolean).join(", ");
       return '<button class="lp" data-id="'+x.id+'"><div class="stack"><div class="disc"></div>'+
         '<div class="sleeve" style="background:linear-gradient(145deg,'+c1+','+c2+')">'+(x.cover?'<img src="'+x.cover+'" alt="">':'<span>'+esc(Array.from(x.title)[0]||"")+'</span>')+'</div></div>'+
-        '<div class="meta"><b>'+esc(x.title)+'</b><small>'+esc(sub)+'</small>'+((x.country||x.genre)?'<small>'+esc([x.country,x.genre].filter(Boolean).join(", "))+'</small>':'')+'</div></button>';
+        '<div class="meta"><b>'+esc(x.title)+'</b><small>'+esc(sub)+'</small>'+((x.country||x.genre)?'<small>'+esc([x.country,x.genre].filter(Boolean).join(", "))+'</small>':'')+(q&&mt(x,q)?'<small>♪ '+esc(mt(x,q))+'</small>':'')+'</div></button>';
     }).join("");
+  }
+  var detailId=null;
+  var SIDES=["A","B","C","D"];
+  function lines(t){return (t||"").split("\n").map(function(l){return l.replace(/^\s*\d+\s*[.)\-]\s*/,"").trim()}).filter(Boolean)}
+  function sd(x){var o=x.sides||(x.tracks?{A:x.tracks}:{});return SIDES.map(function(k){return{k:k,t:lines(o[k])}})}
+  function tl(x){var r=[];sd(x).forEach(function(s){r=r.concat(s.t)});return r}
+  function plist(x){
+    var S=sd(x).filter(function(s){return s.t.length}),n=0;S.forEach(function(s){n+=s.t.length});
+    if(!n)return '<div class="dsec"><h3>플레이리스트</h3><p class="hint">등록된 곡이 없어요. ‘수정’에서 곡 목록을 넣어 보세요.</p></div>';
+    return '<div class="dsec"><h3>플레이리스트 · '+n+'곡</h3>'+S.map(function(s){return '<div class="side-h">'+s.k+'면 · '+s.t.length+'곡</div><ol class="tl">'+s.t.map(function(v){return '<li><span>'+hl(v)+'</span></li>'}).join("")+'</ol>'}).join("")+'</div>'
+  }
+  function mt(x,q){return tl(x).filter(function(t){return t.toLowerCase().indexOf(q)>-1})[0]||""}
+  function hl(t){var q=$("q").value.trim().toLowerCase(),i=q?t.toLowerCase().indexOf(q):-1;if(i<0)return esc(t);return esc(t.slice(0,i))+'<span class="hl">'+esc(t.slice(i,i+q.length))+'</span>'+esc(t.slice(i+q.length))}
+  function openDetail(id){
+    var x=items.filter(function(i){return i.id===id})[0];if(!x)return;
+    detailId=id;
+    var h=hue(x.artist+x.title),t=tl(x);
+    var cov='<div class="dcover" style="background:linear-gradient(145deg,hsl('+h+',45%,38%),hsl('+((h+40)%360)+',50%,22%))">'+(x.cover?'<img src="'+x.cover+'" alt="">':'<span>'+esc(Array.from(x.title)[0]||"")+'</span>')+'</div>';
+    var tags=[x.year,x.country,x.genre].filter(Boolean).map(function(v){return '<i>'+esc(v)+'</i>'}).join("");
+    $("dbody").innerHTML=cov+'<div class="dh"><h2>'+esc(x.title)+'</h2><p>'+esc(x.artist)+'</p>'+(tags?'<div class="tags">'+tags+'</div>':'')+'</div>'+
+      (x.memo?'<div class="dsec"><h3>메모</h3>'+esc(x.memo)+'</div>':'')+
+      plist(x);
+    $("dsheet").classList.add("open");$("dsheet").firstElementChild.scrollTop=0;
   }
   function openForm(id){
     editId=id||null;
@@ -228,7 +279,7 @@ textarea{min-height:110px;font-size:13px}
     $("ptitle").textContent=id?"LP 수정":"LP 추가";
     $("f-title").value=x.title||"";$("f-artist").value=x.artist||"";$("f-year").value=x.year||"";
     $("f-genre").value=x.genre||"";$("f-memo").value=x.memo||"";
-    $("f-country").value=x.country||"";$("f-cover").value="";setCover(x.cover||"");
+    $("f-country").value=x.country||"";sd(x).forEach(function(z){$("f-s"+z.k.toLowerCase()).value=z.t.join("\n")});$("f-cover").value="";setCover(x.cover||"");
     $("del").hidden=!id;
     $("sheet").classList.add("open");$("f-title").focus();
   }
@@ -236,10 +287,10 @@ textarea{min-height:110px;font-size:13px}
   $("add").onclick=function(){openForm()};
   $("cancel").onclick=closeForm;
   $("sheet").onclick=function(e){if(e.target===this)closeForm()};
-  $("grid").onclick=function(e){var b=e.target.closest(".lp");if(b)openForm(b.getAttribute("data-id"))};
+  $("grid").onclick=function(e){var b=e.target.closest(".lp");if(b)openDetail(b.getAttribute("data-id"))};
   $("form").onsubmit=function(e){
     e.preventDefault();
-    var d={title:$("f-title").value.trim(),artist:$("f-artist").value.trim(),year:$("f-year").value.trim(),genre:$("f-genre").value.trim(),memo:$("f-memo").value.trim(),country:$("f-country").value.trim(),cover:coverData};
+    var d={title:$("f-title").value.trim(),artist:$("f-artist").value.trim(),year:$("f-year").value.trim(),genre:$("f-genre").value.trim(),memo:$("f-memo").value.trim(),country:$("f-country").value.trim(),sides:{A:$("f-sa").value.trim(),B:$("f-sb").value.trim(),C:$("f-sc").value.trim(),D:$("f-sd").value.trim()},tracks:"",cover:coverData};
     if(!d.title||!d.artist)return;
     if(editId){items=items.map(function(i){return i.id===editId?Object.assign({},i,d):i})}
     else{d.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);d.added=Date.now();items.push(d)}
@@ -279,12 +330,15 @@ textarea{min-height:110px;font-size:13px}
     try{
       var d=JSON.parse($("bdata").value);
       if(!Array.isArray(d))throw 0;
-      d=d.filter(function(x){return x&&x.title&&x.artist}).map(function(x,i){return{id:x.id||("r"+Date.now().toString(36)+i),title:String(x.title),artist:String(x.artist),year:x.year||"",genre:x.genre||"",memo:x.memo||"",country:x.country||"",cover:x.cover||"",added:x.added||Date.now()}});
+      d=d.filter(function(x){return x&&x.title&&x.artist}).map(function(x,i){return{id:x.id||("r"+Date.now().toString(36)+i),title:String(x.title),artist:String(x.artist),year:x.year||"",genre:x.genre||"",memo:x.memo||"",country:x.country||"",tracks:x.tracks||"",sides:x.sides||null,cover:x.cover||"",added:x.added||Date.now()}});
       if(!confirm(d.length+"장으로 현재 목록을 바꿀까요?"))return;
       items=d;save();render();$("bmsg").textContent="복원했어요."
     }catch(e){$("bmsg").textContent="형식이 맞지 않아요. 백업에서 복사한 내용을 그대로 붙여넣어 주세요."}
   };
-  document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeForm();$("bsheet").classList.remove("open")}});
+  $("dclose").onclick=function(){$("dsheet").classList.remove("open")};
+  $("dedit").onclick=function(){$("dsheet").classList.remove("open");openForm(detailId)};
+  $("dsheet").onclick=function(e){if(e.target===this)this.classList.remove("open")};
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"){$("dsheet").classList.remove("open");closeForm();$("bsheet").classList.remove("open")}});
   load();render();initSync();
 })();
 </script>
